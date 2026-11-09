@@ -3,11 +3,13 @@ package repository
 import (
 	"context"
 	"errors"
+	"fmt"
 	"latihan-fiber/app/model"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 var (
@@ -104,4 +106,100 @@ func parseID(id string) (bson.ObjectID, error) {
 		return bson.ObjectID{}, ErrInvalidID
 	}
 	return oid, nil
+}
+
+func (r *reviewMongoRepository) EnsureIndexes(ctx context.Context) error {
+	_, err := r.coll.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{
+			Keys:    bson.D{{Key: "course_id", Value: 1}, {Key: "user_id", Value: 1}},
+			Options: options.Index().SetUnique(true).SetName("course_user_unique"),
+		},
+		{
+			Keys:    bson.D{{Key: "course_id", Value: 1}, {Key: "_id", Value: -1}},
+			Options: options.Index().SetName("course_newest"),
+		},
+		{
+			Keys:    bson.D{{Key: "course_id", Value: 1}, {Key: "tags", Value: 1}},
+			Options: options.Index().SetName("course_tags"),
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("Membuat index course_reviews: %w", err)
+	}
+	return nil
+}
+
+func (r *reviewMongoRepository) Create(ctx context.Context, rv model.Review) (model.Review, error) {
+	t := now()
+	doc := reviewDocument{
+		ID:       bson.NewObjectID(),
+		CourseID: rv.CourseID, UserID: rv.CourseID, Username: rv.Username,
+		Rating: rv.Rating, Comment: rv.Comment, Tags: rv.Tags,
+		Replies: []replyDocument{}, HelpfulBy: []int{},
+		CreatedAt: t, UpdatedAt: t,
+	}
+	if doc.Tags == nil {
+		doc.Tags = []string{}
+	}
+
+	if _, err := r.coll.InsertOne(ctx, doc); err != nil {
+		if mongo.IsDuplicateKeyError(err) {
+			return model.Review{}, ErrDuplicate
+		}
+		return model.Review{}, fmt.Errorf("Menyimpan ulasan: %w", err)
+	}
+	return doc.toModel(), nil
+}
+
+func (r *reviewMongoRepository) FindByID(ctx context.Context, id string) (model.Review, error) {
+	oid, err := parseID(id)
+	if err != nil {
+		return model.Review{}, err
+	}
+
+	var doc reviewDocument
+	if err := r.coll.FindOne(ctx, bson.M{"_id": oid}).Decode(&doc); err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return model.Review{}, ErrNotFound
+		}
+		return model.Review{}, fmt.Errorf("Mengambil ulasan: %w", err)
+	}
+	return doc.toModel(), nil
+}
+
+func (r *reviewMongoRepository) FindByCourse(ctx context.Context, q model.ReviewQuery) ([]model.Review, error) {
+	filter := bson.M{"course_id": q.CourseID}
+
+	if q.Tag != "" {
+		filter["tags"] = q.Tag
+	}
+	if q.Before != "" {
+		before, err := parseID(q.Before)
+		if err != nil {
+			return nil, err
+		}
+		filter["_id"] = bson.M{"$lt": before}
+	}
+
+	opts := options.Find().
+		SetSort(bson.D{{Key: "_id", Value: -1}}).
+		SetLimit(int64(q.Limit)).
+		SetProjection(bson.M{"helpful_by": 0})
+
+	cursor, err := r.coll.Find(ctx, filter, opts)
+	if err != nil {
+		return nil, fmt.Errorf("Mengambil daftar ulasan: %w", err)
+	}
+	defer cursor.Close(ctx)
+
+	var docs []reviewDocument
+	if err := cursor.All(ctx, &docs); err != nil {
+		return nil, fmt.Errorf("Membaca daftar ulasan: %w", err)
+	}
+
+	result := make([]model.Review, 0, len(docs))
+	for _, d := range docs {
+		result = append(result, d.toModel())
+	}
+	return result, nil
 }
