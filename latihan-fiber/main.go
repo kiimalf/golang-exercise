@@ -31,10 +31,23 @@ func main() {
 
 	pool, err := database.NewPool(context.Background())
 	if err != nil {
-		logger.Error("Gagal terhubung ke database", slog.String("error", err.Error()))
+		logger.Error("Gagal terhubung ke PostgreSQL", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
 	defer pool.Close()
+
+	mongoClient, err := database.NewMongoClient(context.Background())
+	if err != nil {
+		logger.Error("Gagal terhubung ke MongoDB", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = mongoClient.Disconnect(ctx)
+	}()
+	mongoDB := mongoClient.Database(config.GetEnv("MONGO_DATABASE", "latihan_fiber"))
+	_ = mongoDB
 
 	jwtManager := helper.NewJWTManager(
 		jwtSecret,
@@ -65,6 +78,7 @@ func main() {
 
 	app := config.NewApp(logger, route.Dependencies{
 		Pool:          pool,
+		Mongo:         mongoClient,
 		JWT:           jwtManager,
 		Permissions:   permissions,
 		UserService:   userService,
