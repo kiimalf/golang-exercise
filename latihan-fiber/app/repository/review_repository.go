@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"latihan-fiber/app/model"
+	"strconv"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -202,4 +203,141 @@ func (r *reviewMongoRepository) FindByCourse(ctx context.Context, q model.Review
 		result = append(result, d.toModel())
 	}
 	return result, nil
+}
+
+func (r *reviewMongoRepository) UpdateOwn(ctx context.Context, id string, userID int, req model.UpdateReviewRequest) (model.Review, error) {
+	oid, err := parseID(id)
+	if err != nil {
+		return model.Review{}, err
+	}
+
+	set := bson.M{"updated_at": now()}
+	if req.Rating != nil {
+		set["rating"] = *req.Rating
+	}
+	if req.Comment != nil {
+		set["comment"] = *req.Comment
+	}
+	if req.Tags != nil {
+		set["tags"] = *req.Tags
+	}
+
+	opts := options.FindOneAndUpdate().SetReturnDocument(options.After)
+
+	var doc reviewDocument
+	err = r.coll.FindOneAndUpdate(ctx,
+		bson.M{"_id": oid, "user_id": userID},
+		bson.M{"$set": set},
+		opts,
+	).Decode(&doc)
+	if err == nil {
+		return doc.toModel(), nil
+	}
+	if !errors.Is(err, mongo.ErrNoDocuments) {
+		return model.Review{}, fmt.Errorf("Mengubah ulasan: %w", err)
+	}
+	return model.Review{}, r.whyNoMatch(ctx, oid)
+}
+
+func (r *reviewMongoRepository) whyNoMatch(ctx context.Context, oid bson.ObjectID) error {
+	count, err := r.coll.CountDocuments(ctx, bson.M{"_id": oid})
+	if err != nil {
+		return fmt.Errorf("Memeriksa ulasan: %w", err)
+	}
+	if count == 0 {
+		return ErrNotFound
+	}
+	return ErrNotOwner
+}
+
+func (r *reviewMongoRepository) Delete(ctx context.Context, id string, userID int, anyOwner bool) error {
+	oid, err := parseID(id)
+	if err != nil {
+		return err
+	}
+
+	filter := bson.M{"_id": oid}
+	if !anyOwner {
+		filter["user_id"] = userID
+	}
+
+	res, err := r.coll.DeleteOne(ctx, filter)
+	if err != nil {
+		return fmt.Errorf("Menghapus ulasan: %w", err)
+	}
+	if res.DeletedCount == 0 {
+		return r.whyNoMatch(ctx, oid)
+	}
+	return nil
+}
+
+func (r *reviewMongoRepository) AddReply(ctx context.Context, id string, reply model.Reply) (model.Review, error) {
+	oid, err := parseID(id)
+	if err != nil {
+		return model.Review{}, err
+	}
+
+	doc := replyDocument{
+		ID: bson.NewObjectID(), UserID: reply.UserID, Username: reply.Username,
+		Body: reply.Body, CreatedAt: now(),
+	}
+	limitField := "replies." + strconv.Itoa(MaxRepliesPerReview-1)
+
+	var updated reviewDocument
+	err = r.coll.FindOneAndUpdate(ctx,
+		bson.M{"_id": oid, limitField: bson.M{"$exists": false}},
+		bson.M{"$push": bson.M{"replies": doc}},
+		options.FindOneAndUpdate().SetReturnDocument(options.After),
+	).Decode(&updated)
+	if err == nil {
+		return updated.toModel(), nil
+	}
+	if !errors.Is(err, mongo.ErrNoDocuments) {
+		return model.Review{}, fmt.Errorf("Menambah balasan: %w", err)
+	}
+
+	count, err := r.coll.CountDocuments(ctx, bson.M{"_id": oid})
+	if err != nil {
+		return model.Review{}, fmt.Errorf("Memeriksa ulasan: %w", err)
+	}
+	if count == 0 {
+		return model.Review{}, ErrNotFound
+	}
+	return model.Review{}, ErrReplyLimit
+}
+
+func (r *reviewMongoRepository) MarkHelpful(ctx context.Context, id string, userID int) (model.Review, error) {
+	oid, err := parseID(id)
+	if err != nil {
+		return model.Review{}, err
+	}
+
+	var updated reviewDocument
+	err = r.coll.FindOneAndUpdate(ctx,
+		bson.M{
+			"_id":        oid,
+			"user_id":    bson.M{"$ne": userID},
+			"helpful_by": bson.M{"$ne": userID},
+		},
+		bson.M{
+			"$addToSet": bson.M{"helful_by": userID},
+			"$inc":      bson.M{"helpful_count": 1},
+		},
+		options.FindOneAndUpdate().SetReturnDocument(options.After),
+	).Decode(&updated)
+	if err != nil {
+		return updated.toModel(), nil
+	}
+
+	var current reviewDocument
+	if err := r.coll.FindOne(ctx, bson.M{"_id": oid}).Decode(&current); err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return model.Review{}, ErrNotFound
+		}
+		return model.Review{}, fmt.Errorf("Memeriksa ulasan: %w", err)
+	}
+	if current.UserID == userID {
+		return model.Review{}, ErrOwnReview
+	}
+	return model.Review{}, ErrAlreadyVoted
 }
