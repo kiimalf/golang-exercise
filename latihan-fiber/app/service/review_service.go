@@ -163,6 +163,10 @@ func (s *ReviewService) Update(c *fiber.Ctx) error {
 		trimmed := strings.TrimSpace(*req.Comment)
 		req.Comment = &trimmed
 	}
+	if req.Tags != nil {
+		normalized := NormalizeTags(*req.Tags)
+		req.Tags = &normalized
+	}
 	if errs := helper.ValidateStruct(req); errs != nil {
 		return helper.Validation(errs)
 	}
@@ -171,7 +175,7 @@ func (s *ReviewService) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return translateReviewError(err)
 	}
-	return helper.Success(c, fiber.StatusOK, "Ulasaan berhasil diubah", updated)
+	return helper.Success(c, fiber.StatusOK, "Ulasan berhasil diubah", updated)
 }
 
 func (s *ReviewService) Delete(c *fiber.Ctx) error {
@@ -252,7 +256,7 @@ func translateReviewError(err error) error {
 			"Anda sudah menilai ulasan ini")
 	case errors.Is(err, repository.ErrReplyLimit):
 		return helper.NewError(fiber.StatusConflict, "REPLY_LIMIT",
-			"Jumlah balasan anda sudah mencapai batas")
+			"Jumlah balasan sudah mencapai batas")
 	default:
 		return helper.Internal(err)
 	}

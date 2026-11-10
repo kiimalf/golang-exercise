@@ -15,7 +15,7 @@ import (
 
 var (
 	ErrInvalidID    = errors.New("Format ID tidak valid")
-	ErrNotOwner     = errors.New("Buka pemilik data")
+	ErrNotOwner     = errors.New("Bukan pemilik data")
 	ErrOwnReview    = errors.New("Tidak boleh menilai ulasan sendiri")
 	ErrAlreadyVoted = errors.New("Sudah pernah menilai ulasan ini")
 	ErrReplyLimit   = errors.New("Jumlah Balasan sudah mencapai batas")
@@ -134,7 +134,7 @@ func (r *reviewMongoRepository) Create(ctx context.Context, rv model.Review) (mo
 	t := now()
 	doc := reviewDocument{
 		ID:       bson.NewObjectID(),
-		CourseID: rv.CourseID, UserID: rv.CourseID, Username: rv.Username,
+		CourseID: rv.CourseID, UserID: rv.UserID, Username: rv.Username,
 		Rating: rv.Rating, Comment: rv.Comment, Tags: rv.Tags,
 		Replies: []replyDocument{}, HelpfulBy: []int{},
 		CreatedAt: t, UpdatedAt: t,
@@ -320,13 +320,16 @@ func (r *reviewMongoRepository) MarkHelpful(ctx context.Context, id string, user
 			"helpful_by": bson.M{"$ne": userID},
 		},
 		bson.M{
-			"$addToSet": bson.M{"helful_by": userID},
+			"$addToSet": bson.M{"helpful_by": userID},
 			"$inc":      bson.M{"helpful_count": 1},
 		},
 		options.FindOneAndUpdate().SetReturnDocument(options.After),
 	).Decode(&updated)
-	if err != nil {
+	if err == nil {
 		return updated.toModel(), nil
+	}
+	if !errors.Is(err, mongo.ErrNoDocuments) {
+		return model.Review{}, fmt.Errorf("menilai ulasan: %w", err)
 	}
 
 	var current reviewDocument
@@ -353,13 +356,13 @@ func (r *reviewMongoRepository) Summary(ctx context.Context, courseID int) (mode
 					"avg":   bson.M{"$avg": "$rating"},
 				}},
 			},
-			"distortion": bson.A{
+			"distribution": bson.A{
 				bson.M{"$group": bson.M{"_id": "$rating", "total": bson.M{"$sum": 1}}},
 			},
 			"top_tags": bson.A{
 				bson.M{"$unwind": "$tags"},
 				bson.M{"$group": bson.M{"_id": "$tags", "total": bson.M{"$sum": 1}}},
-				bson.M{"$sort": bson.D{{Key: "total", Value: "-1"}, {Key: "_id", Value: 1}}},
+				bson.M{"$sort": bson.D{{Key: "total", Value: -1}, {Key: "_id", Value: 1}}},
 				bson.M{"$limit": 5},
 			},
 		}}},

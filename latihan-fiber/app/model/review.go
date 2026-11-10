@@ -32,7 +32,7 @@ type CreateReviewRequest struct {
 
 type UpdateReviewRequest struct {
 	Rating  *int      `json:"rating,omitempty" validate:"omitnil,min=1,max=5"`
-	Comment *string   `json:"comment,omitempty" validate:"omitnil,min=10,max=100"`
+	Comment *string   `json:"comment,omitempty" validate:"omitnil,min=10,max=1000"`
 	Tags    *[]string `json:"tags,omitempty" validate:"omitnil,max=5,dive,min=2,max=30"`
 }
 
