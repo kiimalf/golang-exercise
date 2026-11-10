@@ -75,13 +75,19 @@ func messageFor(fe validator.FieldError) string {
 	case "email":
 		return "Format email tidak valid"
 	case "min":
-		if fe.Kind() == reflect.String {
+		switch fe.Kind() {
+		case reflect.String:
 			return "Minimal " + fe.Param() + " karakter"
+		case reflect.Slice, reflect.Array, reflect.Map:
+			return "Minimal " + fe.Param() + " item"
 		}
 		return "Nilai minimal " + fe.Param()
 	case "max":
-		if fe.Kind() == reflect.String {
-			return "Maksimal " + fe.Param() + " Karakter"
+		switch fe.Kind() {
+		case reflect.String:
+			return "Maksimal " + fe.Param() + " karakter"
+		case reflect.Slice, reflect.Array, reflect.Map:
+			return "Maksimal " + fe.Param() + " item"
 		}
 		return "Nilai maksimal " + fe.Param()
 	case "alphanum":

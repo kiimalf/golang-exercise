@@ -21,6 +21,7 @@ type Dependencies struct {
 	UserService   *service.UserService
 	AuthService   *service.AuthService
 	CourseService *service.CourseService
+	ReviewService *service.ReviewService
 }
 
 func Register(app *fiber.App, deps Dependencies) {
@@ -35,10 +36,9 @@ func Register(app *fiber.App, deps Dependencies) {
 	auth.Post("/logout", deps.AuthService.Logout)
 	auth.Get("/me", middleware.RequireAuth(deps.JWT), deps.AuthService.Me)
 
-	users := api.Group("/users", middleware.RequireJSON, middleware.RequireAuth(deps.JWT))
-
 	perms := deps.Permissions
 
+	users := api.Group("/users", middleware.RequireJSON, middleware.RequireAuth(deps.JWT))
 	users.Get("/",
 		middleware.RequirePermission(perms, "user:list"),
 		deps.UserService.List)
@@ -51,13 +51,11 @@ func Register(app *fiber.App, deps Dependencies) {
 	users.Patch("/:id/role",
 		middleware.RequirePermission(perms, "role:assign"),
 		deps.UserService.AssignRole)
-
 	users.Get("/:id", deps.UserService.Get)
 	users.Put("/:id", deps.UserService.Replace)
 	users.Patch("/:id", deps.UserService.Patch)
 
 	courses := api.Group("/courses", middleware.RequireJSON, middleware.RequireAuth(deps.JWT))
-
 	courses.Get("/", deps.CourseService.List)
 	courses.Get("/mine", deps.CourseService.Mine)
 	courses.Get("/:id", deps.CourseService.Get)
@@ -66,10 +64,19 @@ func Register(app *fiber.App, deps Dependencies) {
 	courses.Patch("/:id",
 		middleware.RequirePermission(perms, "course:manage"),
 		deps.CourseService.UpdateQuota)
+	courses.Get("/:id/reviews", deps.ReviewService.ListByCourse)
+	courses.Get("/:id/reviews/summary", deps.ReviewService.Summary)
+	courses.Post("/:id/reviews", deps.ReviewService.Create)
 
 	enrollments := api.Group("/enrollments", middleware.RequireJSON, middleware.RequireAuth(deps.JWT))
-
 	enrollments.Post("/swap", deps.CourseService.Swap)
+
+	reviews := api.Group("/reviews", middleware.RequireJSON, middleware.RequireAuth(deps.JWT))
+	reviews.Get("/:id", deps.ReviewService.Get)
+	reviews.Patch("/:id", deps.ReviewService.Update)
+	reviews.Delete("/:id", deps.ReviewService.Delete)
+	reviews.Post("/:id/replies", deps.ReviewService.Reply)
+	reviews.Post("/:id/helpful", deps.ReviewService.MarkHelpful)
 }
 
 func healthCheck(pool *pgxpool.Pool, mongoClient *mongo.Client) fiber.Handler {

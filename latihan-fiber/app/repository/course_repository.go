@@ -31,6 +31,7 @@ type CourseRepository interface {
 	DecrementEnrolled(ctx context.Context, courseID int) (model.Course, error)
 	InsertEnrollment(ctx context.Context, courseID, userID int) error
 	DeleteEnrollment(ctx context.Context, courseID, userID int) error
+	IsEnrolled(ctx context.Context, courseID, UserID int) (bool, error)
 }
 
 const courseColumns = `id, code, name, credits, quota, enrolled_count, version, created_at`
@@ -229,4 +230,16 @@ func (r *coursePostgresRepository) DeleteEnrollment(ctx context.Context, courseI
 		return ErrNotEnrolled
 	}
 	return nil
+}
+
+func (r *coursePostgresRepository) IsEnrolled(ctx context.Context, courseID, userID int) (bool, error) {
+	var exists bool
+	err := r.db.QueryRow(ctx,
+		"SELECT EXISTS (SELECT 1 FROM enrollments WHERE course_id = $1 AND user_id = $2)",
+		courseID, userID).Scan(&exists)
+
+	if err != nil {
+		return false, fmt.Errorf("Memeriksa pendaftaran: %w", err)
+	}
+	return exists, nil
 }
