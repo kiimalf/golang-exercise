@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 
 	"api-students/app/service"
 	"api-students/helper"
@@ -14,18 +15,20 @@ import (
 
 type Dependencies struct {
 	Pool              *pgxpool.Pool
+	Mongo             *mongo.Client
 	JWT               *helper.JWTManager
 	Permissions       *helper.PermissionSet
 	UserService       *service.UserService
 	StudentService    *service.StudentService
 	AuthService       *service.AuthService
 	SupervisorService *service.SupervisorService
+	PortfolioService  *service.PortfolioService
 }
 
 func Register(app *fiber.App, deps Dependencies) {
 	api := app.Group("/api/v1")
 
-	api.Get("/health", healthCheck(deps.Pool))
+	api.Get("/health", healthCheck(deps.Pool, deps.Mongo))
 
 	auth := api.Group("/auth", middleware.RequireJSON)
 	auth.Post("/register", deps.AuthService.Register)
@@ -34,10 +37,9 @@ func Register(app *fiber.App, deps Dependencies) {
 	auth.Post("/logout", deps.AuthService.Logout)
 	auth.Get("/me", middleware.RequireAuth(deps.JWT), deps.AuthService.Me)
 
-	users := api.Group("/users", middleware.RequireJSON, middleware.RequireAuth(deps.JWT))
-
 	perms := deps.Permissions
 
+	users := api.Group("/users", middleware.RequireJSON, middleware.RequireAuth(deps.JWT))
 	users.Get("/",
 		middleware.RequirePermission(perms, "user:list"),
 		deps.UserService.List)
@@ -50,7 +52,6 @@ func Register(app *fiber.App, deps Dependencies) {
 	users.Patch("/:id/role",
 		middleware.RequirePermission(perms, "role:assign"),
 		deps.UserService.AssignRole)
-
 	users.Get("/:id", deps.UserService.Get)
 	users.Put("/:id", deps.UserService.Replace)
 	users.Patch("/:id", deps.UserService.Patch)
@@ -65,13 +66,19 @@ func Register(app *fiber.App, deps Dependencies) {
 	students.Delete("/:id",
 		middleware.RequirePermission(perms, "student:delete"),
 		deps.StudentService.Delete)
-
 	students.Get("/:id", deps.StudentService.Get)
 	students.Put("/:id", deps.StudentService.Replace)
 	students.Patch("/:id", deps.StudentService.Patch)
 
-	supervisors := api.Group("/supervisors", middleware.RequireJSON, middleware.RequireAuth(deps.JWT))
+	students.Get("/:id/portfolio", deps.PortfolioService.Get)
+	students.Put("/:id/portfolio", deps.PortfolioService.Upsert)
+	students.Post("/:id/portfolio/projects", deps.PortfolioService.AddProject)
+	students.Delete("/:id/portfolio/projects", deps.PortfolioService.DeleteProject)
 
+	portfolios := api.Group("/portfolios", middleware.RequireJSON, middleware.RequireAuth(deps.JWT))
+	portfolios.Get("/stats/technologies", deps.PortfolioService.StatsTechnologies)
+
+	supervisors := api.Group("/supervisors", middleware.RequireJSON, middleware.RequireAuth(deps.JWT))
 	supervisors.Get("/", deps.SupervisorService.List)
 	supervisors.Post("/:id/assign",
 		middleware.RequirePermission(perms, "supervision:manage"),
@@ -83,22 +90,24 @@ func Register(app *fiber.App, deps Dependencies) {
 	)
 
 	supervisions := api.Group("/supervisions", middleware.RequireJSON, middleware.RequireAuth(deps.JWT))
-
 	supervisions.Post("/switch",
 		middleware.RequirePermission(perms, "supervision:manage"),
 		deps.SupervisorService.Switch,
 	)
 }
 
-func healthCheck(pool *pgxpool.Pool) fiber.Handler {
+func healthCheck(pool *pgxpool.Pool, mongoClient *mongo.Client) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		ctx, cancel := context.WithTimeout(c.UserContext(), 2*time.Second)
 		defer cancel()
 
 		if err := pool.Ping(ctx); err != nil {
-			return helper.ServiceUnavailable("Database tidak dapat dihubungi")
+			return helper.ServiceUnavailable("PostgreSQL tidak dapat dihubungi")
+		}
+		if err := mongoClient.Ping(ctx, nil); err != nil {
+			return helper.ServiceUnavailable("MongoDB tidak dapat dihubungi")
 		}
 
-		return helper.Success(c, fiber.StatusOK, "Server dan database berjalan", nil)
+		return helper.Success(c, fiber.StatusOK, "Server, PostgreSQL, dan MongoDB berjalan", nil)
 	}
 }

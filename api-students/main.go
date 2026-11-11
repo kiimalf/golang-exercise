@@ -31,10 +31,22 @@ func main() {
 
 	pool, err := database.NewPool(context.Background())
 	if err != nil {
-		logger.Error("Gagal terhubung ke database", slog.String("error", err.Error()))
+		logger.Error("Gagal terhubung ke PosgreSQL", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
 	defer pool.Close()
+
+	mongoClient, err := database.NewMongoClient(context.Background())
+	if err != nil {
+		logger.Error("Gagal terhubung ke MongoDB", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = mongoClient.Disconnect(ctx)
+	}()
+	mongoDB := mongoClient.Database(config.GetEnv("MONGO_DATABASE", "praktikum_backend"))
 
 	jwtManager := helper.NewJWTManager(
 		jwtSecret,
@@ -48,6 +60,12 @@ func main() {
 	tokenRepository := repository.NewTokenRepository(pool)
 	roleRepository := repository.NewRoleRepository(pool)
 	txManager := repository.NewTxManager(pool)
+
+	portfolioRepository := repository.NewPortfolioRepository(mongoDB)
+	if err := portfolioRepository.EnsureIndexes(context.Background()); err != nil {
+		logger.Error("Gagal membuat index MongoDB student_portfolios", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
 
 	rawPermissions, err := roleRepository.LoadPermissions(context.Background())
 	if err != nil {
@@ -64,6 +82,7 @@ func main() {
 		time.Duration(config.GetEnvInt("JWT_REFRESH_TTL_DAYS", 7))*24*time.Hour,
 	)
 	supervisorService := service.NewSupervisorService(supervisorRepository, studentRepository, txManager)
+	portfolioService := service.NewPortfolioService(portfolioRepository, studentRepository, permissions)
 
 	app := config.NewApp(logger, route.Dependencies{
 		Pool:              pool,
@@ -73,6 +92,7 @@ func main() {
 		StudentService:    studentService,
 		AuthService:       authService,
 		SupervisorService: supervisorService,
+		PortfolioService:  portfolioService,
 	})
 
 	port := config.GetEnv("APP_PORT", "3000")
