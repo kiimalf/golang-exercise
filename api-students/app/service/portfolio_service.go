@@ -162,7 +162,7 @@ func (s *PortfolioService) StatsTechnologies(c *fiber.Ctx) error {
 func translatePortfolioError(err error) error {
 	switch {
 	case errors.Is(err, repository.ErrPortfolioNotFound):
-		return helper.NotFound("Portfolio tidak ditemukan")
+		return helper.NotFound("Portofolio tidak ditemukan")
 	case errors.Is(err, repository.ErrProjectNotFound):
 		return helper.NotFound("Proyek tidak ditemukan dalam portofolio")
 	case errors.Is(err, repository.ErrProjectLimitReached):

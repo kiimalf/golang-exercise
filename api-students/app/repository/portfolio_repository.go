@@ -20,7 +20,7 @@ var (
 	ErrInvalidProjectID    = errors.New("Format ID proyek tidak valid")
 )
 
-const maxProjectsPerPortfolio = 20
+const MaxProjectsPerPortfolio = 20
 
 type PortfolioRepository interface {
 	EnsureIndexes(ctx context.Context) error
@@ -113,7 +113,7 @@ func (r *portfolioMongoRepository) EnsureIndexes(ctx context.Context) error {
 		},
 	})
 	if err != nil {
-		return fmt.Errorf("Membuat index student_portfolio: %w", err)
+		return fmt.Errorf("Membuat index student_portfolios: %w", err)
 	}
 	return nil
 }
@@ -176,7 +176,7 @@ func (r *portfolioMongoRepository) AddProject(ctx context.Context, studentID int
 		Year:         req.Year,
 	}
 
-	limitField := "projects." + strconv.Itoa(maxProjectsPerPortfolio-1)
+	limitField := "projects." + strconv.Itoa(MaxProjectsPerPortfolio-1)
 	filter := bson.M{
 		"student_id": studentID,
 		limitField:   bson.M{"$exists": false},
@@ -228,7 +228,7 @@ func (r *portfolioMongoRepository) DeleteProject(ctx context.Context, studentID 
 		return ErrPortfolioNotFound
 	}
 	if res.ModifiedCount == 0 {
-		return ErrPortfolioNotFound
+		return ErrProjectNotFound
 	}
 	return nil
 }
@@ -240,6 +240,10 @@ func (r *portfolioMongoRepository) StatsTechnologies(ctx context.Context) ([]mod
 		{{Key: "$group", Value: bson.M{
 			"_id":   "$projects.technologies",
 			"total": bson.M{"$sum": 1},
+		}}},
+		{{Key: "$sort", Value: bson.D{
+			{Key: "total", Value: -1},
+			{Key: "_id", Value: 1},
 		}}},
 		{{Key: "$limit", Value: 10}},
 	}

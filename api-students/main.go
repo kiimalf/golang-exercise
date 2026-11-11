@@ -86,6 +86,7 @@ func main() {
 
 	app := config.NewApp(logger, route.Dependencies{
 		Pool:              pool,
+		Mongo:             mongoClient,
 		JWT:               jwtManager,
 		Permissions:       permissions,
 		UserService:       userService,
