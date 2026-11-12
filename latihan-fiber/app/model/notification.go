@@ -20,6 +20,7 @@ type EnrollmentEvent struct {
 	UserID         int    `json:"user_id"`
 	CourseID       int    `json:"course_id"`
 	CourseCode     string `json:"course_code"`
+	CourseName     string `json:"course_name"`
 	FromCourseCode string `json:"from_course_code,omitempty"`
 	FromCourseName string `json:"from_course_name,omitempty"`
 }
