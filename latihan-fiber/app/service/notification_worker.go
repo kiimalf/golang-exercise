@@ -33,7 +33,7 @@ func NewNotificationWorker(
 	}
 }
 
-func (w *NotificationWorker) HandleSend(ctx context.Context, t asynq.Task) error {
+func (w *NotificationWorker) HandleSend(ctx context.Context, t *asynq.Task) error {
 	var job model.NotificationJob
 	if err := json.Unmarshal(t.Payload(), &job); err != nil {
 		return fmt.Errorf("%w: payload task rusak: %v", asynq.SkipRetry, err)
