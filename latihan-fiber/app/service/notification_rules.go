@@ -14,7 +14,7 @@ func BuildMessagge(eventType string, e model.EnrollmentEvent, user model.User) (
 	var subject, body string
 	switch eventType {
 	case model.EventEnrollmentCreated:
-		subject = "KRS berhasil terdaftar di " + course
+		subject = "KRS: berhasil terdaftar di " + course
 		body = fmt.Sprintf("Halo %s, Anda tercatat sebagai peserta kelas %s", user.Username, course)
 	case model.EventEnrollmentDropped:
 		subject = "KRS: keluar dari " + course

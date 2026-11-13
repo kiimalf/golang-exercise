@@ -34,9 +34,9 @@ func NewWorkerServer(logger *slog.Logger) *asynq.Server {
 		ShutdownTimeout: 10 * time.Second,
 
 		ErrorHandler: asynq.ErrorHandlerFunc(func(ctx context.Context, task *asynq.Task, err error) {
-			retry, _ := asynq.GetMaxRetry(ctx)
+			retry, _ := asynq.GetRetryCount(ctx)
 			maxRetry, _ := asynq.GetMaxRetry(ctx)
-			logger.Warn("task_field",
+			logger.Warn("task_failed",
 				slog.String("type", task.Type()),
 				slog.String("attempt", fmt.Sprintf("%d/%d", retry+1, maxRetry+1)),
 				slog.String("error", err.Error()))

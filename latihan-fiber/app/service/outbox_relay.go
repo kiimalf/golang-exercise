@@ -77,11 +77,11 @@ func (r *OutboxRelay) RelayOnce(ctx context.Context) (int, error) {
 
 		ids := make([]int64, 0, len(events))
 		for _, e := range events {
-			ids = append(ids, e.ID)
 			if err := r.publish(ctx, e); err != nil {
 				enqueueErr = err
 				break
 			}
+			ids = append(ids, e.ID)
 		}
 
 		if err := repo.MarkPublished(ctx, ids); err != nil {

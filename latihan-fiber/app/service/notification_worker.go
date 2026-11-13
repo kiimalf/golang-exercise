@@ -81,7 +81,7 @@ func (w *NotificationWorker) HandleSend(ctx context.Context, t *asynq.Task) erro
 	}
 
 	retry, _ := asynq.GetRetryCount(ctx)
-	w.logger.Info("notification_proceeded",
+	w.logger.Info("notification_processed",
 		slog.Int64("outbox_id", job.OutboxID),
 		slog.String("event", job.EventType),
 		slog.Int("retry", retry),

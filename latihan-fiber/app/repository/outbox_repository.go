@@ -85,7 +85,7 @@ func (r *outboxPostgresRepository) Stats(ctx context.Context) (int, int, time.Du
 	err := r.db.QueryRow(ctx,
 		`SELECT
 			COUNT(*) FILTER (WHERE published_at IS NULL),
-			COUNT(*) FILTER (EHERE published_at IS NOT NULL),
+			COUNT(*) FILTER (WHERE published_at IS NOT NULL),
 			COALESCE(EXTRACT(EPOCH FROM NOW() - MIN(created_at) FILTER (WHERE published_at IS NULL)),0)
 		FROM outbox`).Scan(&pending, &published, &oldestSeconds)
 	if err != nil {
