@@ -22,6 +22,7 @@ type CourseRepository interface {
 	FindAll(ctx context.Context) ([]model.Course, error)
 	FindByID(ctx context.Context, id int) (model.Course, error)
 	FindByStudent(ctx context.Context, userID int) ([]model.Course, error)
+	FindEnrolledUserID(ctx context.Context, courseID int) ([]int, error)
 
 	LockStudent(ctx context.Context, userID int) error
 	LockCourse(ctx context.Context, ids ...int) error
@@ -94,6 +95,26 @@ func (r *coursePostgresRepository) FindByStudent(ctx context.Context, userID int
 		WHERE e.user_id = $1
 		ORDER BY c.code`, userID,
 	))
+}
+
+func (r *coursePostgresRepository) FindEnrolledUserID(ctx context.Context, courseID int) ([]int, error) {
+	rows, err := r.db.Query(ctx,
+		`SELECT user_id FROM enrollments WHERE course_id = $1 ORDER BY user_id ASC`, courseID)
+
+	if err != nil {
+		return nil, fmt.Errorf("Mengambil peserta kelas: %w", err)
+	}
+	defer rows.Close()
+
+	userIDs := []int{}
+	for rows.Next() {
+		var uid int
+		if err := rows.Scan(&uid); err != nil {
+			return nil, fmt.Errorf("Membaca user_id peserta: %w", err)
+		}
+		userIDs = append(userIDs, uid)
+	}
+	return userIDs, rows.Err()
 }
 
 func (r *coursePostgresRepository) LockStudent(ctx context.Context, userID int) error {
