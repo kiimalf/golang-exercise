@@ -6,9 +6,10 @@ import (
 )
 
 const (
-	EventEnrollmentCreated = "enrollment.created"
-	EventEnrollmentDropped = "enrollment.dropped"
-	EventEnrollmentSwapped = "enrollment.swapped"
+	EventEnrollmentCreated  = "enrollment.created"
+	EventEnrollmentDropped  = "enrollment.dropped"
+	EventEnrollmentSwapped  = "enrollment.swapped"
+	EventCourseQuotaChanged = "course.quota_changed"
 )
 
 const (
@@ -73,4 +74,11 @@ type QueueInfo struct {
 	Completed int    `json:"completed"`
 	Processed int    `json:"processed"`
 	Failed    int    `json:"failed"`
+}
+
+type CourseQuotaChangedEvent struct {
+	CourseID   int    `json:"course_id"`
+	CourseCode string `json:"course_code"`
+	CourseName string `json:"course_name"`
+	NewQuota   int    `json:"new_quota"`
 }
