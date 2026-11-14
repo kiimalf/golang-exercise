@@ -273,7 +273,25 @@ func (s CourseService) UpdateQuota(c *fiber.Ctx) error {
 		return helper.Validation(errs)
 	}
 
-	updated, err := s.courses.UpdateQuota(ctx, id, req.Quota, req.Version)
+	var updated model.Course
+	err := s.tx.WithTx(ctx, func(tx repository.DBTX) error {
+		repo := s.courses.WithTx(tx)
+
+		var err error
+		updated, err := repo.UpdateQuota(ctx, id, req.Quota, req.Version)
+		if err != nil {
+			return err
+		}
+
+		return s.outbox.WithTx(tx).Insert(ctx, model.EventCourseQuotaChanged,
+			model.CourseQuotaChangedEvent{
+				CourseID:   updated.ID,
+				CourseCode: updated.Code,
+				CourseName: updated.Name,
+				NewQuota:   updated.Quota,
+			})
+	})
+
 	if err != nil {
 		return translateCourseError(err)
 	}
