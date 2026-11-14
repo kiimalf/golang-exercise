@@ -22,7 +22,7 @@ type CourseRepository interface {
 	FindAll(ctx context.Context) ([]model.Course, error)
 	FindByID(ctx context.Context, id int) (model.Course, error)
 	FindByStudent(ctx context.Context, userID int) ([]model.Course, error)
-	FindEnrolledUserID(ctx context.Context, courseID int) ([]int, error)
+	FindEnrolledStudent(ctx context.Context, courseID int) ([]model.User, error)
 
 	LockStudent(ctx context.Context, userID int) error
 	LockCourse(ctx context.Context, ids ...int) error
@@ -97,24 +97,27 @@ func (r *coursePostgresRepository) FindByStudent(ctx context.Context, userID int
 	))
 }
 
-func (r *coursePostgresRepository) FindEnrolledUserID(ctx context.Context, courseID int) ([]int, error) {
+func (r *coursePostgresRepository) FindEnrolledStudent(ctx context.Context, courseID int) ([]model.User, error) {
 	rows, err := r.db.Query(ctx,
-		`SELECT user_id FROM enrollments WHERE course_id = $1 ORDER BY user_id ASC`, courseID)
-
+		`SELECT u.id, u.username, u.email
+		FROM users u
+		JOIN enrollments e ON user_id = u.id
+		WHERE e.course_id = $1
+		ORDER BY u.id ASC`, courseID)
 	if err != nil {
-		return nil, fmt.Errorf("Mengambil peserta kelas: %w", err)
+		return nil, fmt.Errorf("Mengambil data peserta kelas: %w", err)
 	}
 	defer rows.Close()
 
-	userIDs := []int{}
+	students := []model.User{}
 	for rows.Next() {
-		var uid int
-		if err := rows.Scan(&uid); err != nil {
-			return nil, fmt.Errorf("Membaca user_id peserta: %w", err)
+		var u model.User
+		if err := rows.Scan(&u.ID, &u.Username, &u.Email); err != nil {
+			return nil, fmt.Errorf("Membaca profil peserta: %w", err)
 		}
-		userIDs = append(userIDs, uid)
+		students = append(students, u)
 	}
-	return userIDs, rows.Err()
+	return students, nil
 }
 
 func (r *coursePostgresRepository) LockStudent(ctx context.Context, userID int) error {

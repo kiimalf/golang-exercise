@@ -15,6 +15,7 @@ import (
 
 type NotificationWorker struct {
 	users         repository.UserRepository
+	courses       repository.CourseRepository
 	notifications repository.NotificationRepository
 	tx            *repository.TxManager
 	mailer        helper.Mailer
@@ -23,6 +24,7 @@ type NotificationWorker struct {
 
 func NewNotificationWorker(
 	users repository.UserRepository,
+	courses repository.CourseRepository,
 	notifications repository.NotificationRepository,
 	tx *repository.TxManager,
 	mailer helper.Mailer,
@@ -37,6 +39,56 @@ func (w *NotificationWorker) HandleSend(ctx context.Context, t *asynq.Task) erro
 	var job model.NotificationJob
 	if err := json.Unmarshal(t.Payload(), &job); err != nil {
 		return fmt.Errorf("%w: payload task rusak: %v", asynq.SkipRetry, err)
+	}
+
+	if job.EventType == model.EventCourseQuotaChanged {
+		var quotaEvent model.CourseQuotaChangedEvent
+		if err := json.Unmarshal(job.Payload, &quotaEvent); err != nil {
+			return fmt.Errorf("%w: payload event quota %d rusak: %v", asynq.SkipRetry, job.OutboxID, err)
+		}
+
+		students, err := w.courses.FindEnrolledStudent(ctx, quotaEvent.CourseID)
+		if err != nil {
+			return fmt.Errorf("Mengambil peserta kelas %d: %w", quotaEvent.CourseID, err)
+		}
+
+		for _, user := range students {
+
+			msg := BuildQuotaMessage(quotaEvent, user)
+
+			alreadySent := false
+			err = w.tx.WithTxOnce(ctx, func(tx repository.DBTX) error {
+				claimed, err := w.notifications.WithTx(tx).Claim(ctx, model.Notification{
+					OutboxID: job.OutboxID, UserID: user.ID, Channel: "email",
+					Subject: msg.Subject, Body: msg.Body,
+				})
+				if err != nil {
+					return err
+				}
+				if !claimed {
+					alreadySent = true
+					return nil
+				}
+				return w.mailer.Send(ctx, msg)
+			})
+
+			if errors.Is(err, helper.ErrPermanentDelivery) {
+				w.logger.Warn("quota_email_permanent_failure", slog.Int("user_id", user.ID),
+					slog.String("email", user.Email))
+				continue
+			}
+			if err != nil {
+				return err
+			}
+
+			retry, _ := asynq.GetRetryCount(ctx)
+			w.logger.Info("notification_processed",
+				slog.Int64("outbox_id", job.OutboxID),
+				slog.String("event", job.EventType),
+				slog.Int("retry", retry),
+				slog.Bool("already_sent", alreadySent))
+		}
+		return nil
 	}
 
 	var event model.EnrollmentEvent
