@@ -29,3 +29,10 @@ func BuildMessagge(eventType string, e model.EnrollmentEvent, user model.User) (
 
 	return model.Message{To: user.Email, Subject: subject, Body: body}, nil
 }
+
+func BuildQuotaMessage(e model.CourseQuotaChangedEvent, user model.User) model.Message {
+	subject := fmt.Sprintf("KRS: kuota %s %s berubah menjadi %d", e.CourseCode, e.CourseName, e.NewQuota)
+	body := fmt.Sprintf("Halo %s, Kuota untuk kelas %s %s telah diperbarui menjadi %d peserta", user.Username, e.CourseCode, e.CourseName, e.NewQuota)
+
+	return model.Message{To: user.Email, Subject: subject, Body: body}
+}
