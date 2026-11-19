@@ -31,7 +31,12 @@ func NewNotificationWorker(
 	logger *slog.Logger,
 ) *NotificationWorker {
 	return &NotificationWorker{
-		users: users, notifications: notifications, tx: tx, mailer: mailer, logger: logger,
+		users:         users,
+		courses:       courses,
+		notifications: notifications,
+		tx:            tx,
+		mailer:        mailer,
+		logger:        logger,
 	}
 }
 

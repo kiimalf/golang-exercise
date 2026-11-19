@@ -278,7 +278,7 @@ func (s CourseService) UpdateQuota(c *fiber.Ctx) error {
 		repo := s.courses.WithTx(tx)
 
 		var err error
-		updated, err := repo.UpdateQuota(ctx, id, req.Quota, req.Version)
+		updated, err = repo.UpdateQuota(ctx, id, req.Quota, req.Version)
 		if err != nil {
 			return err
 		}
