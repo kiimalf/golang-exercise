@@ -8,20 +8,20 @@ import (
 
 var errUnknownEvent = errors.New("Jenis event tidak dikenal")
 
-func BuildMessagge(eventType string, e model.EnrollmentEvent, user model.User) (model.Message, error) {
+func BuildMessage(eventType string, e model.EnrollmentEvent, user model.User) (model.Message, error) {
 	course := e.CourseCode + " " + e.CourseName
 
 	var subject, body string
 	switch eventType {
 	case model.EventEnrollmentCreated:
-		subject = "KRS: berhasil terdaftar di " + course
+		subject = "KRS: Berhasil terdaftar di " + course
 		body = fmt.Sprintf("Halo %s, Anda tercatat sebagai peserta kelas %s", user.Username, course)
 	case model.EventEnrollmentDropped:
-		subject = "KRS: keluar dari " + course
+		subject = "KRS: Keluar dari " + course
 		body = fmt.Sprintf("Halo %s, Anda sudah tidak terdaftar di kelas %s", user.Username, course)
 	case model.EventEnrollmentSwapped:
 		from := e.FromCourseCode + " " + e.FromCourseName
-		subject = "KRS: pindah dari " + from + " ke " + course
+		subject = "KRS: Pindah dari " + from + " ke " + course
 		body = fmt.Sprintf("Halo %s, Anda telah pindah dari kelas %s ke kelas %s", user.Username, from, course)
 	default:
 		return model.Message{}, fmt.Errorf("%w: %q", errUnknownEvent, eventType)
@@ -31,7 +31,7 @@ func BuildMessagge(eventType string, e model.EnrollmentEvent, user model.User) (
 }
 
 func BuildQuotaMessage(e model.CourseQuotaChangedEvent, user model.User) model.Message {
-	subject := fmt.Sprintf("KRS: kuota %s %s berubah menjadi %d", e.CourseCode, e.CourseName, e.NewQuota)
+	subject := fmt.Sprintf("KRS: Kuota %s %s berubah menjadi %d", e.CourseCode, e.CourseName, e.NewQuota)
 	body := fmt.Sprintf("Halo %s, Kuota untuk kelas %s %s telah diperbarui menjadi %d peserta", user.Username, e.CourseCode, e.CourseName, e.NewQuota)
 
 	return model.Message{To: user.Email, Subject: subject, Body: body}
