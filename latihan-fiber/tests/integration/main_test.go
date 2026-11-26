@@ -25,7 +25,7 @@ func TestMain(m *testing.M) {
 	_ = godotenv.Load(filepath.Join("..", "..", ".env.test"))
 
 	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn != "" {
+	if dsn == "" {
 		fmt.Println("TEST_DATABASE_URL tidak diisi: integration test dilewati")
 		os.Exit(0)
 	}
@@ -41,7 +41,7 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 
-	cfg.MaxConns = 1
+	cfg.MaxConns = 15
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
