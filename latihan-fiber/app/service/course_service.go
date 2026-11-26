@@ -133,7 +133,7 @@ func (s *CourseService) Enroll(c *fiber.Ctx) error {
 		"/api/v1/courses/"+strconv.Itoa(courseID))
 }
 
-func (s CourseService) Swap(c *fiber.Ctx) error {
+func (s *CourseService) Swap(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()
 
@@ -215,7 +215,7 @@ func (s CourseService) Swap(c *fiber.Ctx) error {
 	return helper.Success(c, fiber.StatusOK, "Berhasil pindah kelas", joined)
 }
 
-func (s CourseService) Drop(c *fiber.Ctx) error {
+func (s *CourseService) Drop(c *fiber.Ctx) error {
 	ctx, canccel := helper.RequestContext(c)
 	defer canccel()
 
@@ -256,7 +256,7 @@ func (s CourseService) Drop(c *fiber.Ctx) error {
 	return helper.NoContent(c)
 }
 
-func (s CourseService) UpdateQuota(c *fiber.Ctx) error {
+func (s *CourseService) UpdateQuota(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()
 

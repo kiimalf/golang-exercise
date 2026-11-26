@@ -108,7 +108,7 @@ func TestCreateReview_Success(t *testing.T) {
 		t.Errorf("tags = %v, seharusnya [seru] setelah dinormalisasi", tags)
 	}
 
-	_, list := env.do(t, studentA, http.MethodGet, "/api/v1/courses/reviews", "")
+	_, list := env.do(t, studentA, http.MethodGet, "/api/v1/courses/1/reviews", "")
 	if n := len(list["data"].([]any)); n != 1 {
 		t.Errorf("Jumlah ulasan setelah dibuat = %d, sehausnya 1", n)
 	}
@@ -126,8 +126,7 @@ func TestCreateReview_Rejected(t *testing.T) {
 			"NOT_ENROLLED"},
 		{"kelas tidak ada", "/api/v1/courses/99/reviews", validReview, http.StatusNotFound,
 			"NOT_FOUND"},
-		{"rating di luar 1..5", "/api/v1/courses/1/reviews", `{"rating": 9, "comment": "Komentar yang
-cukup panjang."}`, http.StatusUnprocessableEntity, "VALIDATION_ERROR"},
+		{"rating di luar 1..5", "/api/v1/courses/1/reviews", `{"rating": 9, "comment": "Komentar yang cukup panjang."}`, http.StatusUnprocessableEntity, "VALIDATION_ERROR"},
 		{"body bukan JSON", "/api/v1/courses/1/reviews", `{rating:`, http.StatusBadRequest,
 			"BAD_REQUEST"},
 	}
