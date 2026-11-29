@@ -121,6 +121,29 @@ func countRows(t *testing.T, sql string, args ...any) int {
 	return n
 }
 
+func (a api) drop(t *testing.T, student model.User, courseID int) int {
+	t.Helper()
+
+	token, err := a.jwt.GenerateAccess(student)
+	if err != nil {
+		t.Errorf("membuat token drop: %v", err)
+		return 0
+	}
+
+	req := httptest.NewRequest(http.MethodDelete, "/api/v1/courses/"+strconv.Itoa(courseID)+"/enroll", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := a.app.Test(req, -1)
+	if err != nil {
+		t.Errorf("request drop: %v", err)
+		return 0
+	}
+	defer resp.Body.Close()
+
+	return resp.StatusCode
+}
+
 func TestEnrollEndpoint_WritesOutboxOnlyOnSuccess(t *testing.T) {
 	a := newAPI(t)
 	course := seedCourse(t, 3, 40)
@@ -233,5 +256,39 @@ func TestSwapEndpoint_DestinationCourseFull(t *testing.T) {
 		student.ID, model.EventEnrollmentSwapped)
 	if swappedEvents != 0 {
 		t.Errorf("event enrollment.swapped = %d, seharusnya 0 (swap gagal tidak boleh mencatat outbox)", swappedEvents)
+	}
+}
+
+func TestDropEndpoint_Success(t *testing.T) {
+	a := newAPI(t)
+	course := seedCourse(t, 3, 40)
+	student := seedStudent(t)
+
+	if status, _ := a.enroll(t, student, course.ID); status != http.StatusCreated {
+		t.Fatalf("daftar kelas awal: status = %d, seharusnya 201", status)
+	}
+
+	status := a.drop(t, student, course.ID)
+	if status != http.StatusNoContent {
+		t.Fatalf("drop kelas: status = %d, seharusnya 204 No Content", status)
+	}
+
+	enrolled := countRows(t,
+		`SELECT COUNT(*) FROM enrollments WHERE user_id = $1 AND course_id = $2`,
+		student.ID, course.ID)
+	if enrolled != 0 {
+		t.Errorf("baris enrollment = %d, seharusnya 0 setelah drop", enrolled)
+	}
+
+	enrolledCount := countRows(t, `SELECT enrolled_count FROM courses WHERE id = $1`, course.ID)
+	if enrolledCount != 0 {
+		t.Errorf("enrolled_count = %d, seharusnya 0 setelah drop", enrolledCount)
+	}
+
+	droppedEvents := countRows(t,
+		`SELECT COUNT(*) FROM outbox WHERE (payload->>'user_id')::INT = $1 AND event_type = $2`,
+		student.ID, model.EventEnrollmentDropped)
+	if droppedEvents != 1 {
+		t.Errorf("event enrollment.dropped = %d, seharusnya 1", droppedEvents)
 	}
 }
