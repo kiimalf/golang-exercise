@@ -5,11 +5,13 @@ package integration_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -79,6 +81,34 @@ func (a api) enroll(t *testing.T, student model.User, courseID int) (int, string
 	}
 	_ = json.NewDecoder(resp.Body).Decode(&body)
 	return resp.StatusCode, body.Code
+}
+
+func (a api) swap(t *testing.T, student model.User, fromID, toID int) (int, string) {
+	t.Helper()
+
+	token, err := a.jwt.GenerateAccess(student)
+	if err != nil {
+		t.Errorf("membuat token swap: %v", err)
+		return 0, ""
+	}
+
+	body := fmt.Sprintf(`{"from_course_id": %d, "to_course_id": %d}`, fromID, toID)
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/enrollments/swap", strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := a.app.Test(req, -1)
+	if err != nil {
+		t.Errorf("request swap: %v", err)
+		return 0, ""
+	}
+	defer resp.Body.Close()
+
+	var res struct {
+		Code string `json:"code"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&res)
+	return resp.StatusCode, res.Code
 }
 
 func countRows(t *testing.T, sql string, args ...any) int {
@@ -152,5 +182,56 @@ func TestEnrollEndpoint_ConcurrentCreditLimit(t *testing.T) {
 	enrolled := countRows(t, `SELECT COUNT(*) FROM enrollments WHERE user_id = $1`, student.ID)
 	if enrolled != maxCourses {
 		t.Errorf("baris enrollments = %d, seharusnya %d", enrolled, maxCourses)
+	}
+}
+
+func TestSwapEndpoint_DestinationCourseFull(t *testing.T) {
+	a := newAPI(t)
+	student := seedStudent(t)
+	fromCourse := seedCourse(t, 3, 40)
+	toCourse := seedCourse(t, 3, 1) // Kuota hanya 1
+
+	if status, _ := a.enroll(t, student, fromCourse.ID); status != http.StatusCreated {
+		t.Fatalf("daftar kelas asal: status = %d, seharusnya 201", status)
+	}
+
+	otherStudent := seedStudent(t)
+	if status, _ := a.enroll(t, otherStudent, toCourse.ID); status != http.StatusCreated {
+		t.Fatalf("penuhi kelas tujuan: status = %d, seharusnya 201", status)
+	}
+
+	status, code := a.swap(t, student, fromCourse.ID, toCourse.ID)
+	if status != http.StatusConflict || code != "COURSE_FULL" {
+		t.Fatalf("swap kelas penuh: status = %d, code = %s, seharusnya 409 COURSE_FULL", status, code)
+	}
+
+	enrolledFrom := countRows(t,
+		`SELECT COUNT(*) FROM enrollments WHERE user_id = $1 AND course_id = $2`,
+		student.ID, fromCourse.ID)
+	if enrolledFrom != 1 {
+		t.Errorf("mahasiswa harus tetap terdaftar di kelas asal, got: %d", enrolledFrom)
+	}
+
+	enrolledTo := countRows(t,
+		`SELECT COUNT(*) FROM enrollments WHERE user_id = $1 AND course_id = $2`,
+		student.ID, toCourse.ID)
+	if enrolledTo != 0 {
+		t.Errorf("mahasiswa tidak boleh terdaftar di kelas tujuan, got: %d", enrolledTo)
+	}
+
+	fromCount := countRows(t, `SELECT enrolled_count FROM courses WHERE id = $1`, fromCourse.ID)
+	if fromCount != 1 {
+		t.Errorf("enrolled_count kelas asal = %d, seharusnya tetap 1", fromCount)
+	}
+	toCount := countRows(t, `SELECT enrolled_count FROM courses WHERE id = $1`, toCourse.ID)
+	if toCount != 1 {
+		t.Errorf("enrolled_count kelas tujuan = %d, seharusnya tetap 1", toCount)
+	}
+
+	swappedEvents := countRows(t,
+		`SELECT COUNT(*) FROM outbox WHERE (payload->>'user_id')::INT = $1 AND event_type = $2`,
+		student.ID, model.EventEnrollmentSwapped)
+	if swappedEvents != 0 {
+		t.Errorf("event enrollment.swapped = %d, seharusnya 0 (swap gagal tidak boleh mencatat outbox)", swappedEvents)
 	}
 }
