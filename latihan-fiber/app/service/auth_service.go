@@ -217,9 +217,9 @@ func (s *AuthService) Me(c *fiber.Ctx) error {
 		return helper.Unauthorized("User tidak ditemukan")
 	}
 
-	return helper.Success(c, fiber.StatusOK, "Profil berhasil diambil", fiber.Map{
-		"user":        user,
-		"permissions": s.perms.PermissionsOf(user.Role),
+	return helper.Success(c, fiber.StatusOK, "Profil berhasil diambil", model.UserProfile{
+		User:        user,
+		Permissions: s.perms.PermissionsOf(user.Role),
 	})
 }
 
