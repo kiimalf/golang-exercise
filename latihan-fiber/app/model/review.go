@@ -61,7 +61,7 @@ type TagCount struct {
 type ReviewPage struct {
 	Success bool           `json:"success"`
 	Message string         `json:"message"`
-	Data    []Review       `json:"review"`
+	Data    []Review       `json:"data"`
 	Meta    ReviewPageMeta `json:"meta"`
 }
 

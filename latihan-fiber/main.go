@@ -7,6 +7,7 @@ import (
 	"latihan-fiber/app/service"
 	"latihan-fiber/config"
 	"latihan-fiber/database"
+	_ "latihan-fiber/docs"
 	"latihan-fiber/helper"
 	"latihan-fiber/route"
 	"log/slog"
@@ -22,6 +23,15 @@ import (
 
 const minSecretLength = 32
 
+// @title 							API KRS Praktikum Backend Lanjut
+// @version 						1.0
+// @description 					API pendaftaran kelas (KRS), ulasan kelas, dan notifikasi.
+// @description 					Seluruh endpoint selain /auth memerlukan access token.
+// @BasePath 						/api/v1
+// @securityDefinitions.apikey 		BearerAuth
+// @in 								header
+// @name 							Authorization
+// @description 					Isi dengan: Bearer <access_token>
 func main() {
 	config.LoadEnv()
 	logger := config.NewLogger()
@@ -121,11 +131,12 @@ func startAPI(logger *slog.Logger, pool *pgxpool.Pool) *fiber.App {
 	inspector := asynq.NewInspector(config.RedisOpt())
 
 	app := config.NewApp(logger, route.Dependencies{
-		Pool:        pool,
-		Mongo:       mongoClient,
-		JWT:         jwtManager,
-		Permissions: permissions,
-		UserService: service.NewUserService(userRepository, permissions),
+		EnableSwagger: config.GetEnv("SWAGGER_ENABLED", "false") == "true",
+		Pool:          pool,
+		Mongo:         mongoClient,
+		JWT:           jwtManager,
+		Permissions:   permissions,
+		UserService:   service.NewUserService(userRepository, permissions),
 		AuthService: service.NewAuthService(
 			userRepository, tokenRepository, jwtManager, permissions,
 			time.Duration(config.GetEnvInt("JWT_REFRESH_TTL_DAYS", 7))*24*time.Hour,

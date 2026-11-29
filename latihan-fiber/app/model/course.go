@@ -24,7 +24,9 @@ type UpdateQuotaRequest struct {
 }
 
 type MyCourse struct {
-	Courses      []Course `json:"course"`
+	Courses      []Course `json:"courses"`
 	TotalCredits int      `json:"total_credits"`
 	MaxCredits   int      `json:"max_credits"`
 }
+
+type MyCourses = MyCourse
