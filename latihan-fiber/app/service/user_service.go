@@ -24,6 +24,19 @@ func NewUserService(
 	return &UserService{repo: repo, perms: perms}
 }
 
+// List godoc
+//
+// @Summary Daftar seluruh pengguna (admin)
+// @Description Cursor pagination. Mendukung negosiasi format JSON atau CSV lewat header Accept.
+// @Tags users
+// @Produce json,text/csv
+// @Param limit query int false "Jumlah per halaman" default(10)
+// @Param cursor query string false "Cursor untuk halaman berikutnya"
+// @Success 200 {object} model.WebResponse{data=[]model.User,meta=model.CursorMeta}
+// @Failure 401 {object} model.ErrorResponse
+// @Failure 403 {object} model.ErrorResponse
+// @Security BearerAuth
+// @Router /users [get]
 func (s *UserService) List(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()
@@ -61,6 +74,19 @@ func (s *UserService) List(c *fiber.Ctx) error {
 	return helper.SuccessCursor(c, "Daftar user berhasil diambil", rows, meta)
 }
 
+// Get godoc
+//
+// @Summary Detail satu pengguna
+// @Tags users
+// @Produce json
+// @Param id path int true "ID Pengguna"
+// @Success 200 {object} model.WebResponse{data=model.User}
+// @Failure 400 {object} model.ErrorResponse "ID bukan angka positif"
+// @Failure 401 {object} model.ErrorResponse
+// @Failure 403 {object} model.ErrorResponse
+// @Failure 404 {object} model.ErrorResponse
+// @Security BearerAuth
+// @Router /users/{id} [get]
 func (s *UserService) Get(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()
@@ -87,6 +113,22 @@ func (s *UserService) Get(c *fiber.Ctx) error {
 	return helper.Success(c, fiber.StatusOK, "User ditemukan", user)
 }
 
+// Create godoc
+//
+// @Summary Membuat pengguna baru (admin)
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param body body model.CreateUserRequest true "Data user baru"
+// @Success 201 {object} model.WebResponse{data=model.User}
+// @Header 201 {string} Location "URL user baru"
+// @Failure 400 {object} model.ErrorResponse
+// @Failure 401 {object} model.ErrorResponse
+// @Failure 403 {object} model.ErrorResponse
+// @Failure 409 {object} model.ErrorResponse "Username sudah dipakai"
+// @Failure 422 {object} model.ErrorResponse
+// @Security BearerAuth
+// @Router /users [post]
 func (s *UserService) Create(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()
@@ -118,6 +160,22 @@ func (s *UserService) Create(c *fiber.Ctx) error {
 		"/api/v1/users/"+strconv.Itoa(newUser.ID))
 }
 
+// Replace godoc
+//
+// @Summary Mengganti seluruh data pengguna (PUT)
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param id path int true "ID Pengguna"
+// @Param body body model.ReplaceUserRequest true "Data user lengkap"
+// @Success 200 {object} model.WebResponse{data=model.User}
+// @Failure 400 {object} model.ErrorResponse
+// @Failure 401 {object} model.ErrorResponse
+// @Failure 403 {object} model.ErrorResponse
+// @Failure 404 {object} model.ErrorResponse
+// @Failure 422 {object} model.ErrorResponse
+// @Security BearerAuth
+// @Router /users/{id} [put]
 func (s *UserService) Replace(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()
@@ -162,6 +220,22 @@ func (s *UserService) Replace(c *fiber.Ctx) error {
 	return helper.Success(c, fiber.StatusOK, "User berhasil diganti seluruhnya", result)
 }
 
+// Patch godoc
+//
+// @Summary Memperbarui sebagian data pengguna (PATCH)
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param id path int true "ID Pengguna"
+// @Param body body model.PatchUserRequest true "Field yang diperbarui"
+// @Success 200 {object} model.WebResponse{data=model.User}
+// @Failure 400 {object} model.ErrorResponse
+// @Failure 401 {object} model.ErrorResponse
+// @Failure 403 {object} model.ErrorResponse
+// @Failure 404 {object} model.ErrorResponse
+// @Failure 422 {object} model.ErrorResponse
+// @Security BearerAuth
+// @Router /users/{id} [patch]
 func (s *UserService) Patch(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()
@@ -208,6 +282,22 @@ func (s *UserService) Patch(c *fiber.Ctx) error {
 	return helper.Success(c, fiber.StatusOK, "User berhasil diperbarui sebagian", result)
 }
 
+// AssignRole godoc
+//
+// @Summary Mengubah role pengguna (admin)
+// @Tags users
+// @Accept json
+// @Produce json
+// @Param id path int true "ID Pengguna"
+// @Param body body model.AssignRoleRequest true "Role baru"
+// @Success 200 {object} model.WebResponse{data=model.User}
+// @Failure 400 {object} model.ErrorResponse
+// @Failure 401 {object} model.ErrorResponse
+// @Failure 403 {object} model.ErrorResponse
+// @Failure 404 {object} model.ErrorResponse
+// @Failure 422 {object} model.ErrorResponse
+// @Security BearerAuth
+// @Router /users/{id}/role [patch]
 func (s *UserService) AssignRole(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()
@@ -239,6 +329,18 @@ func (s *UserService) AssignRole(c *fiber.Ctx) error {
 	return helper.Success(c, fiber.StatusOK, "Role user berhasil diubah", result)
 }
 
+// Delete godoc
+//
+// @Summary Menghapus pengguna (admin)
+// @Tags users
+// @Param id path int true "ID Pengguna"
+// @Success 204 "Berhasil menghapus; tanpa body"
+// @Failure 400 {object} model.ErrorResponse
+// @Failure 401 {object} model.ErrorResponse
+// @Failure 403 {object} model.ErrorResponse "Tidak boleh menghapus akun sendiri"
+// @Failure 404 {object} model.ErrorResponse
+// @Security BearerAuth
+// @Router /users/{id} [delete]
 func (s *UserService) Delete(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()

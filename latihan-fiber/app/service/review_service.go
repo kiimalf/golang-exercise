@@ -142,6 +142,18 @@ func (s *ReviewService) ListByCourse(c *fiber.Ctx) error {
 	})
 }
 
+// Summary godoc
+//
+// @Summary Ringkasan ulasan kelas (agregasi MongoDB)
+// @Tags reviews
+// @Produce json
+// @Param id path int true "ID Kelas"
+// @Success 200 {object} model.WebResponse{data=model.ReviewSummary}
+// @Failure 400 {object} model.ErrorResponse
+// @Failure 401 {object} model.ErrorResponse
+// @Failure 404 {object} model.ErrorResponse
+// @Security BearerAuth
+// @Router /courses/{id}/reviews/summary [get]
 func (s *ReviewService) Summary(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()
@@ -161,6 +173,18 @@ func (s *ReviewService) Summary(c *fiber.Ctx) error {
 	return helper.Success(c, fiber.StatusOK, "Ringkasan ulasan berhasil diambil", summary)
 }
 
+// Get godoc
+//
+// @Summary Detail satu ulasan
+// @Tags reviews
+// @Produce json
+// @Param id path string true "ID Ulasan (MongoDB ObjectID Hex)"
+// @Success 200 {object} model.WebResponse{data=model.Review}
+// @Failure 400 {object} model.ErrorResponse "ID ulasan tidak valid"
+// @Failure 401 {object} model.ErrorResponse
+// @Failure 404 {object} model.ErrorResponse
+// @Security BearerAuth
+// @Router /reviews/{id} [get]
 func (s *ReviewService) Get(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()
@@ -172,6 +196,22 @@ func (s *ReviewService) Get(c *fiber.Ctx) error {
 	return helper.Success(c, fiber.StatusOK, "Ulasan ditemukan", review)
 }
 
+// Update godoc
+//
+// @Summary Mengubah ulasan milik sendiri
+// @Tags reviews
+// @Accept json
+// @Produce json
+// @Param id path string true "ID Ulasan"
+// @Param body body model.UpdateReviewRequest true "Data ulasan yang diubah"
+// @Success 200 {object} model.WebResponse{data=model.Review}
+// @Failure 400 {object} model.ErrorResponse
+// @Failure 401 {object} model.ErrorResponse
+// @Failure 403 {object} model.ErrorResponse "Bukan pemilik ulasan"
+// @Failure 404 {object} model.ErrorResponse
+// @Failure 422 {object} model.ErrorResponse
+// @Security BearerAuth
+// @Router /reviews/{id} [patch]
 func (s *ReviewService) Update(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()
@@ -207,6 +247,19 @@ func (s *ReviewService) Update(c *fiber.Ctx) error {
 	return helper.Success(c, fiber.StatusOK, "Ulasan berhasil diubah", updated)
 }
 
+// Delete godoc
+//
+// @Summary Menghapus ulasan
+// @Description Pemilik ulasan atau pengguna dengan permission review:moderate.
+// @Tags reviews
+// @Param id path string true "ID Ulasan"
+// @Success 204 "Berhasil dihapus; tanpa body"
+// @Failure 400 {object} model.ErrorResponse
+// @Failure 401 {object} model.ErrorResponse
+// @Failure 403 {object} model.ErrorResponse "Bukan pemilik ulasan dan tidak berhak moderasi"
+// @Failure 404 {object} model.ErrorResponse
+// @Security BearerAuth
+// @Router /reviews/{id} [delete]
 func (s *ReviewService) Delete(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()
@@ -223,6 +276,22 @@ func (s *ReviewService) Delete(c *fiber.Ctx) error {
 	return helper.NoContent(c)
 }
 
+// Reply godoc
+//
+// @Summary Membalas ulasan
+// @Tags reviews
+// @Accept json
+// @Produce json
+// @Param id path string true "ID Ulasan"
+// @Param body body model.ReplyRequest true "Isi balasan ulasan"
+// @Success 201 {object} model.WebResponse{data=model.Review}
+// @Failure 400 {object} model.ErrorResponse
+// @Failure 401 {object} model.ErrorResponse
+// @Failure 404 {object} model.ErrorResponse
+// @Failure 409 {object} model.ErrorResponse "REPLY_LIMIT: batas 50 balasan tercapai"
+// @Failure 422 {object} model.ErrorResponse
+// @Security BearerAuth
+// @Router /reviews/{id}/replies [post]
 func (s *ReviewService) Reply(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()
@@ -250,6 +319,20 @@ func (s *ReviewService) Reply(c *fiber.Ctx) error {
 	return helper.Success(c, fiber.StatusCreated, "Balasan berhasil ditambahkan", updated)
 }
 
+// MarkHelpful godoc
+//
+// @Summary Menandai ulasan bermanfaat
+// @Description Satu user hanya boleh menilai satu kali, dan tidak boleh menilai ulasan sendiri.
+// @Tags reviews
+// @Produce json
+// @Param id path string true "ID Ulasan"
+// @Success 200 {object} model.WebResponse{data=model.Review}
+// @Failure 400 {object} model.ErrorResponse
+// @Failure 401 {object} model.ErrorResponse
+// @Failure 404 {object} model.ErrorResponse
+// @Failure 409 {object} model.ErrorResponse "OWN_REVIEW atau ALREADY_VOTED"
+// @Security BearerAuth
+// @Router /reviews/{id}/helpful [post]
 func (s *ReviewService) MarkHelpful(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()

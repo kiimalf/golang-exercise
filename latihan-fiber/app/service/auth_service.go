@@ -187,6 +187,17 @@ func (s *AuthService) Refresh(c *fiber.Ctx) error {
 	return helper.Success(c, fiber.StatusOK, "Token berhasil diperbarui", pair)
 }
 
+// Logout godoc
+//
+// @Summary Logout akun
+// @Description Mencabut refresh token pengguna saat ini.
+// @Tags auth
+// @Accept json
+// @Produce json
+// @Param body body model.RefreshRequest true "Refresh token yang akan dicabut"
+// @Success 200 {object} model.WebResponse
+// @Failure 400 {object} model.ErrorResponse "Body bukan JSON yang valid"
+// @Router /auth/logout [post]
 func (s *AuthService) Logout(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()
@@ -203,6 +214,16 @@ func (s *AuthService) Logout(c *fiber.Ctx) error {
 	return helper.Success(c, fiber.StatusOK, "Logout berhasil", nil)
 }
 
+// Me godoc
+//
+// @Summary Profil pengguna yang sedang login
+// @Description Mengambil data akun dan daftar permissions berdasarkan role.
+// @Tags auth
+// @Produce json
+// @Success 200 {object} model.WebResponse{data=model.UserProfile}
+// @Failure 401 {object} model.ErrorResponse
+// @Security BearerAuth
+// @Router /auth/me [get]
 func (s *AuthService) Me(c *fiber.Ctx) error {
 	ctx, cancel := helper.RequestContext(c)
 	defer cancel()

@@ -284,8 +284,8 @@ func (s *CourseService) Swap(c *fiber.Ctx) error {
 // @Security BearerAuth
 // @Router /courses/{id}/enroll [delete]
 func (s *CourseService) Drop(c *fiber.Ctx) error {
-	ctx, canccel := helper.RequestContext(c)
-	defer canccel()
+	ctx, cancel := helper.RequestContext(c)
+	defer cancel()
 
 	current, ok := helper.CurrentUser(c)
 	if !ok {
